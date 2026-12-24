@@ -6,12 +6,16 @@ This project showcases automated Infrastructure as Code (IaC) deployment using T
 
 ## Project Overview
 
+**Lab result.** GitHub Actions provisioned 32 Terraform resources, verified an HTTP response through the load balancer and removed the Terraform-managed lab resources after a separate approval.
+
+[Pipeline diagram](#how-it-works) · [Key Engineering Decisions](#key-engineering-decisions) · [Workflow runs and evidence](#workflow-runs-and-evidence) · [Troubleshooting](docs/evidence.md#troubleshooting)
+
 Terraform creates a PhotoShare test environment in AWS Oregon (`us-west-2`) with the following resources.
 
 - **Amazon VPC** with two public and two private subnets across two Availability Zones
 - **Application Load Balancer** to distribute web traffic
 - **EC2 Auto Scaling** with two web servers that can scale to three
-- **Amazon RDS** for a private PostgreSQL database
+- **Amazon RDS** for a private Single-AZ PostgreSQL database
 - **Amazon S3** for encrypted, versioned file storage
 - **Amazon CloudWatch** with five alarms for the web servers, load balancer and database
 
@@ -50,7 +54,29 @@ That completes the local check. These commands create no AWS resources.
 
 Pull requests to `main` trigger Terraform checks. Deploying or removing the AWS lab requires manual approval.
 
-**Lab results** · Terraform created 32 resources, the load balancer returned the expected web page, and teardown left zero resources in Terraform state.
+## Key Engineering Decisions
+
+| Decision | Reason |
+| --- | --- |
+| Validate pull requests without AWS credentials | Formatting and configuration errors can be caught before a workflow needs access to AWS. |
+| Separate planning and deployment roles | The preview job can inspect infrastructure without receiving deployment permissions. OIDC supplies temporary credentials. |
+| Require approval for deployment and teardown | The reviewer approves the operation. The workflow then creates a fresh plan, checks the requested actions and resource addresses, and applies that same saved plan. |
+| Store state in versioned S3 with locking | Separate runners share state. Locking prevents simultaneous writers, and version history records when the lock was released. |
+
+## Workflow runs and evidence
+
+The AWS runs took place before this project moved into its standalone repository. The links below preserve that history.
+
+| Check | Recorded result |
+| --- | --- |
+| [Standalone validation](https://github.com/muradhoury/photoshare-terraform-cicd/actions/runs/50225393463) | Formatting, provider lock and Terraform validation checks passed. |
+| [Deployment](https://github.com/muradhoury/photoshare-aws-terraform/actions/runs/50198250693) | The load balancer returned the expected Apache demonstration page. |
+| [Teardown](https://github.com/muradhoury/photoshare-aws-terraform/actions/runs/50206759490) | Terraform state was empty. [Eight regional inventory checks](docs/evidence.md#cleanup) returned zero matches. |
+| [S3 lock history](screenshots/project-3-terraform-state-locking.png) | The lock file appeared and was released three seconds later. |
+
+**Scope.** The HTTP check covered the web page only. Photo uploads and database transactions were outside the test. The planning role's updated read permissions still need a live retest.
+
+**Planned application release test.** Use CodeBuild to run application tests before CodeDeploy rolls out a revision one host at a time. Trigger a failed deployment and verify that automatic rollback restores the previous version on both hosts. This AWS exercise is pending.
 
 ## Project Structure
 
