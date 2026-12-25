@@ -32,15 +32,14 @@ resource "aws_launch_template" "web" {
   user_data = base64encode(<<-EOF
     #!/bin/bash
     set -e
-    dnf install -y httpd
+    dnf install -y httpd unzip
     echo "<h1>PhotoShare - Deployed with Terraform</h1>" > /var/www/html/index.html
     systemctl enable --now httpd
-    dnf install -y ruby wget
-    cd /tmp
-    wget -q https://aws-codedeploy-us-west-2.s3.us-west-2.amazonaws.com/latest/install -O codedeploy-install
-    chmod 700 codedeploy-install
-    ./codedeploy-install auto
-    systemctl enable --now codedeploy-agent
+    if ! rpm -q amazon-ssm-agent; then
+      dnf install -y amazon-ssm-agent
+    fi
+    systemctl enable --now amazon-ssm-agent
+    systemctl is-active --quiet amazon-ssm-agent
   EOF
   )
 

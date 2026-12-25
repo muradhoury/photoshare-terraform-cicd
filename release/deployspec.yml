@@ -1,0 +1,9 @@
+version: 0.1
+files:
+  - source: /site/
+    destination: /var/www/html/
+scripts:
+  AfterDeploy:
+    - location: hooks/verify.sh
+      timeout: 60
+      runas: root

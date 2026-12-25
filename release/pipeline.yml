@@ -10,9 +10,6 @@ Parameters:
   InstanceRole:
     Type: String
     Default: photoshare-project2-ec2
-  GroupName:
-    Type: String
-    Default: photoshare-asg
   TargetName:
     Type: String
     Default: photoshare-web-tg
@@ -41,39 +38,6 @@ Resources:
           - Effect: Allow
             Action: ['s3:GetObject','s3:GetObjectVersion']
             Resource: !Sub '${Artifacts.Arn}/PhotoShareRelease/Bundle/*'
-  DeployRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Action: 'sts:AssumeRole'
-            Principal: {Service: codedeploy.amazonaws.com}
-      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AWSCodeDeployRole']
-  App:
-    Type: AWS::CodeDeploy::Application
-    Properties: {ComputePlatform: Server}
-  Rolling:
-    Type: AWS::CodeDeploy::DeploymentGroup
-    Properties:
-      ApplicationName: !Ref App
-      ServiceRoleArn: !GetAtt DeployRole.Arn
-      AutoScalingGroups: [!Ref GroupName]
-      DeploymentConfigName: CodeDeployDefault.OneAtATime
-      DeploymentStyle: {DeploymentType: IN_PLACE, DeploymentOption: WITH_TRAFFIC_CONTROL}
-      LoadBalancerInfo:
-        TargetGroupInfoList:
-          - Name: !Ref TargetName
-      AlarmConfiguration:
-        Enabled: true
-        IgnorePollAlarmFailure: false
-        Alarms:
-          - Name: photoshare-unhealthy-hosts
-          - Name: photoshare-http-errors
-      AutoRollbackConfiguration:
-        Enabled: true
-        Events: [DEPLOYMENT_FAILURE, DEPLOYMENT_STOP_ON_ALARM]
   BuildRole:
     Type: AWS::IAM::Role
     Properties:
@@ -138,13 +102,34 @@ Resources:
                 Action: ['codebuild:StartBuild','codebuild:BatchGetBuilds']
                 Resource: !GetAtt Build.Arn
               - Effect: Allow
-                Action: ['codedeploy:CreateDeployment','codedeploy:GetDeployment','codedeploy:GetApplication','codedeploy:GetApplicationRevision','codedeploy:RegisterApplicationRevision','codedeploy:GetDeploymentGroup']
-                Resource:
-                  - !Sub 'arn:aws:codedeploy:${AWS::Region}:${AWS::AccountId}:application:${App}'
-                  - !Sub 'arn:aws:codedeploy:${AWS::Region}:${AWS::AccountId}:deploymentgroup:${App}/${Rolling}'
+                Action:
+                  - ec2:DescribeInstances
+                  - elasticloadbalancing:DescribeTargetGroupAttributes
+                  - elasticloadbalancing:DescribeTargetGroups
+                  - elasticloadbalancing:DescribeTargetHealth
+                  - ssm:CancelCommand
+                  - ssm:DescribeInstanceInformation
+                  - ssm:ListCommandInvocations
+                  - cloudwatch:DescribeAlarms
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
               - Effect: Allow
-                Action: 'codedeploy:GetDeploymentConfig'
-                Resource: !Sub 'arn:aws:codedeploy:${AWS::Region}:${AWS::AccountId}:deploymentconfig:*'
+                Action: ['logs:CreateLogGroup','logs:CreateLogStream','logs:PutLogEvents']
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codepipeline/PhotoShareRelease:*'
+              - Effect: Allow
+                Action: ['elasticloadbalancing:DeregisterTargets','elasticloadbalancing:RegisterTargets']
+                Resource: !Sub 'arn:aws:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:targetgroup/${TargetName}/*'
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Name: photoshare-asg-web
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub 'arn:aws:ssm:${AWS::Region}::document/AWS-RunShellScript'
   Pipeline:
     Type: AWS::CodePipeline::Pipeline
     DependsOn: ReadBundle
@@ -174,13 +159,34 @@ Resources:
               Configuration:
                 ProjectName: !Ref Build
         - Name: Release
+          OnFailure:
+            Result: ROLLBACK
+          OnSuccess:
+            Conditions:
+              - Result: ROLLBACK
+                Rules:
+                  - Name: HealthyTargets
+                    RuleTypeId: {Category: Rule, Owner: AWS, Provider: CloudWatchAlarm, Version: '1'}
+                    Configuration:
+                      AlarmName: photoshare-unhealthy-hosts
+                      WaitTime: '2'
+                  - Name: TargetErrors
+                    RuleTypeId: {Category: Rule, Owner: AWS, Provider: CloudWatchAlarm, Version: '1'}
+                    Configuration:
+                      AlarmName: photoshare-http-errors
+                      WaitTime: '5'
           Actions:
             - Name: RollingRelease
-              ActionTypeId: {Category: Deploy, Owner: AWS, Provider: CodeDeploy, Version: '1'}
+              ActionTypeId: {Category: Deploy, Owner: AWS, Provider: EC2, Version: '1'}
               InputArtifacts: [{Name: Bundle}]
               Configuration:
-                ApplicationName: !Ref App
-                DeploymentGroupName: !Ref Rolling
+                InstanceType: EC2
+                InstanceTagKey: Name
+                InstanceTagValue: photoshare-asg-web
+                TargetGroupNameList: !Ref TargetName
+                MaxBatch: '1'
+                MaxError: '0'
+                DeploySpec: deployspec.yml
 Outputs:
   RetainedBucket:
     Value: !Ref Artifacts
