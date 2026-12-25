@@ -35,6 +35,12 @@ resource "aws_launch_template" "web" {
     dnf install -y httpd
     echo "<h1>PhotoShare - Deployed with Terraform</h1>" > /var/www/html/index.html
     systemctl enable --now httpd
+    dnf install -y ruby wget
+    cd /tmp
+    wget -q https://aws-codedeploy-us-west-2.s3.us-west-2.amazonaws.com/latest/install -O codedeploy-install
+    chmod 700 codedeploy-install
+    ./codedeploy-install auto
+    systemctl enable --now codedeploy-agent
   EOF
   )
 

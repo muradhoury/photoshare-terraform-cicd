@@ -1,0 +1,13 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - node --test release/test.js
+      - bash release/package.sh "$CODEBUILD_RESOLVED_SOURCE_VERSION"
+artifacts:
+  base-directory: bundle
+  files:
+    - '**/*'
