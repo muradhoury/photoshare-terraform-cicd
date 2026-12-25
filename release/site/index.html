@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PhotoShare | Field notes</title>
+<style>
+body{margin:7vw auto;width:86%;max-width:980px;font:17px system-ui;color:#143934;background:#f5f6f0}
+h1{font:normal clamp(44px,7vw,88px) Georgia;margin:26px 0} header{display:flex;justify-content:space-between}
+input{font:inherit;padding:12px;border:1px solid #93a7a0;border-radius:7px}
+main{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}figure{margin:0}img{width:100%;border-radius:10px}figcaption{margin-top:10px}
+</style>
+<header><b>PhotoShare</b><code>__VERSION__</code></header>
+<h1>Field notes</h1><input aria-label="Filter by caption" type="search" placeholder="Search the gallery" id="search">
+<p aria-live="polite" id="count"></p><main></main>
+<script src="gallery.js"></script>
+<script>
+const items=['Pacific sunset','Forest ridge','Lake at dawn'].map((title,i)=>({title,i}));
+const field=document.querySelector('#search');
+function draw(){
+ const found=selectPhotos(items,field.value);
+ document.querySelector('#count').textContent=found.length+' of '+items.length+' illustrations';
+ const grid=document.querySelector('main');grid.replaceChildren();
+ for(const {title,i} of found){
+ const card=document.createElement('figure'), img=document.createElement('img'), cap=document.createElement('figcaption');
+ img.src=i+'.svg'; img.alt=title;cap.textContent=title;card.append(img,cap);grid.append(card);
+ }}
+field.oninput=draw;draw();
+</script></html>

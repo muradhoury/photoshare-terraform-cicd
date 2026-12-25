@@ -1,0 +1,11 @@
+version: 0.0
+os: linux
+files:
+  - source: site/
+    destination: /var/www/html
+file_exists_behavior: OVERWRITE
+hooks:
+  ValidateService:
+    - location: hooks/verify.sh
+      timeout: 60
+      runas: root
