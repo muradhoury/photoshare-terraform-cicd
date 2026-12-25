@@ -1,3 +1,5 @@
+# Verify production role authentication before infrastructure deployment
+
 name: Production OIDC check
 run-name: Verify production role (no deployment)
 
