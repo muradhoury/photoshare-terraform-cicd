@@ -1,1 +1,1 @@
-DESTROY PhotoShare lab
+IDLE
