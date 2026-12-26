@@ -6,7 +6,7 @@ This project showcases automated Infrastructure as Code (IaC) deployment using T
 
 ## Project Overview
 
-**Lab result.** GitHub Actions provisioned 32 Terraform resources, verified an HTTP response through the load balancer and removed the Terraform-managed lab resources after a separate approval.
+**Infrastructure test.** GitHub Actions provisioned 32 Terraform resources, verified an HTTP response through the load balancer and removed the Terraform-managed lab resources after a separate approval.
 
 [Pipeline diagram](#how-it-works) · [Key Engineering Decisions](#key-engineering-decisions) · [Workflow runs and evidence](#workflow-runs-and-evidence) · [Troubleshooting](docs/evidence.md#troubleshooting)
 
@@ -76,7 +76,7 @@ The AWS runs took place before this project moved into its standalone repository
 
 **Scope.** The HTTP check covered the web page only. Photo uploads and database transactions were outside the test. The planning role's updated read permissions still need a live retest.
 
-**Planned application release test.** Use CodeBuild to run application tests before CodeDeploy rolls out a revision one host at a time. Trigger a failed deployment and verify that automatic rollback restores the previous version on both hosts. This AWS exercise is pending.
+**Application recovery test · December 26, 2026.** CodePipeline automatically rolled back a failed EC2 release to `60028c3`. Both the live gallery and its version endpoint returned the original commit. [See the release diagram and rollback evidence](docs/rollback.md).
 
 ## Project Structure
 
@@ -102,11 +102,13 @@ photoshare-terraform-cicd/
 ├── terraform.tfvars.example         # Sample input values
 ├── .terraform.lock.hcl              # Provider versions and checksums
 ├── .gitignore                       # Files excluded from Git
+├── release/                         # CloudFormation, CodeBuild, site and EC2 deployment hooks
 ├── docs/
+│   ├── rollback.md                  # Release architecture and recovery drill
 │   ├── setup.md                     # AWS deployment guide
 │   ├── evidence.md                  # Test results and troubleshooting
 │   └── pipeline.svg                 # Pipeline diagram
-├── screenshots/                     # S3 state-locking evidence
+├── screenshots/                     # State locking and recovery evidence
 └── README.md                        # Overview and quick start
 ```
 
@@ -115,4 +117,4 @@ photoshare-terraform-cicd/
 - [View test results and troubleshooting](docs/evidence.md)
 - [Set up the optional AWS deployment](docs/setup.md)
 
-**Current status** · The lab is offline. Code checks are active in this repository. AWS jobs are disabled by default.
+**Lab lifecycle** · The application pipeline and Terraform infrastructure have separate lifecycles. Review the [cleanup sequence](docs/rollback.md#cleanup) before removing the lab.
