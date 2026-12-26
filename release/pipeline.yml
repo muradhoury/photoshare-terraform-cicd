@@ -67,6 +67,7 @@ Resources:
   Build:
     Type: AWS::CodeBuild::Project
     Properties:
+      Name: !Sub "${AWS::StackName}-Build-PhotoShare"
       ServiceRole: !GetAtt BuildRole.Arn
       Source: {Type: CODEPIPELINE, BuildSpec: release/buildspec.yml}
       Artifacts: {Type: CODEPIPELINE}
